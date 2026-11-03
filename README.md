@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/timetable-banner.png" width="960" alt="Timetable Manager. Plan classes, teachers and weekly schedules.">
+<img src="https://timetable-management-project.vercel.app/readme/timetable-banner.png" width="960" alt="Timetable Manager. Plan classes, teachers and weekly schedules.">
 
 [Open the app](https://timetable-management-project.vercel.app/) · [Set up locally](#local-setup) · [Run checks](#verification)
 
@@ -26,7 +26,7 @@
 
 | Weekly view · dark | Daily view · light |
 | :---: | :---: |
-| <img src="docs/weekly-dark.png" width="640" alt="Dark weekly timetable on a wide display"> | <img src="docs/daily-light.png" width="230" alt="Light daily timetable with day picker on a phone"> |
+| <img src="https://timetable-management-project.vercel.app/readme/weekly-dark.png" width="640" alt="Dark weekly timetable on a wide display"> | <img src="https://timetable-management-project.vercel.app/readme/daily-light.png" width="230" alt="Light daily timetable with day picker on a phone"> |
 
 The weekly grid fits wider layouts. On narrower screens, the day picker gives each period room for its time, subject, and teacher.
 
