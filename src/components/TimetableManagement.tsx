@@ -1,6 +1,9 @@
 "use client"
 
-import { useState, useCallback, useEffect, useMemo } from "react"
+import { useState, useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
+import Link from "next/link"
+import { ArrowLeft, Settings } from "lucide-react"
+import { ThemeToggle } from "@/components/theme/ThemeToggle"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useToast } from "@/components/ui/use-toast"
@@ -25,6 +28,8 @@ import { DAYS } from "@/constants"
 
 interface TimetableManagementProps {
   timetableId: string
+  name: string
+  userId: string
 }
 
 interface PendingTeacherAssignment {
@@ -36,10 +41,15 @@ interface PendingTeacherAssignment {
   }
 }
 
-export const TimetableManagement = ({ timetableId }: TimetableManagementProps) => {
+const subscribeToSelection = () => () => {}
+
+export const TimetableManagement = ({ timetableId, name, userId }: TimetableManagementProps) => {
   const { toast } = useToast()
-  const [selectedClass, setSelectedClass] = useState<string | null>(null)
-  const [selectedSection, setSelectedSection] = useState<string | null>(null)
+  const storageKey = `timetable:selection:${userId}:${timetableId}`
+  const [selection, setSelection] = useState<string | null>(null)
+  const savedSelection = useSyncExternalStore(subscribeToSelection, () => {
+    try { return localStorage.getItem(storageKey) } catch { return null }
+  }, () => null)
   const [isManagingClasses, setIsManagingClasses] = useState(false)
   const [selectedCell, setSelectedCell] = useState<TimeTableEntry | null>(null)
   const [editingTimeSlot, setEditingTimeSlot] = useState<TimeSlot | null>(null)
@@ -73,6 +83,10 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
   const filteredDays = useMemo(() => DAYS.filter((day) => enabledDays.includes(day.id)), [enabledDays])
 
   const { classes, addClass, updateClass, deleteClass, addSection, updateSection, deleteSection } = useClasses()
+  const [classId, sectionId] = (selection ?? savedSelection ?? "").split("/")
+  const currentClass = classes.find((item) => item.id === classId) ?? classes[0]
+  const selectedClass = currentClass?.id ?? null
+  const selectedSection = (currentClass?.sections.find((item) => item.id === sectionId) ?? currentClass?.sections[0])?.id ?? null
   const { teachers, addTeacher, updateTeacher, deleteTeacher } = useTeachers()
   const { subjects, addSubject, updateSubject, deleteSubject } = useSubjects()
   const { timeSlots, addTimeSlot, updateTimeSlot, deleteTimeSlot } = useTimeSlots()
@@ -86,34 +100,20 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
     checkTeacherConflict,
   } = useTimetable(timetableId)
 
-  // Listen for header gear click (page header dispatches a custom event)
   useEffect(() => {
-    const handler = () => setIsSettingsOpen(true)
-    window.addEventListener("timetable:open-settings", handler as EventListener)
-    return () => window.removeEventListener("timetable:open-settings", handler as EventListener)
-  }, [])
+    if (selectedClass && selectedSection) {
+      try { localStorage.setItem(storageKey, selectedClass + "/" + selectedSection) } catch { /* Storage may be disabled. */ }
+      void fetchTimetable(selectedClass, selectedSection)
+    }
+  }, [selectedClass, selectedSection, fetchTimetable, storageKey])
 
-  const handleClassChange = useCallback(
-    (classId: string) => {
-      clearTimeTable()
-      setSelectedCell(null)
-      setSelectedClass(classId)
-      setSelectedSection(null)
-    },
-    [clearTimeTable],
-  )
-
-  const handleSectionChange = useCallback(
-    async (sectionId: string) => {
-      if (!selectedClass) return
-      
-      clearTimeTable()
-      setSelectedCell(null)
-      setSelectedSection(sectionId)
-      await fetchTimetable(selectedClass, sectionId)
-    },
-    [selectedClass, clearTimeTable, fetchTimetable],
-  )
+  function selectSection(classId: string, sectionId = "") {
+    const value = `${classId}/${sectionId}`
+    if (classId === selectedClass && sectionId === selectedSection) return
+    clearTimeTable()
+    setSelectedCell(null)
+    setSelection(value)
+  }
 
   const handleCellClick = useCallback((entry: TimeTableEntry) => {
     setSelectedCell(entry)
@@ -121,13 +121,14 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
 
   const handleTeacherChange = useCallback(
     async (newTeacherId: string) => {
-      if (selectedCell && selectedClass && selectedSection) {
+      if (!isAssignmentLoading && selectedCell && selectedClass && selectedSection) {
         const teacher = teachers.find((t) => t.id === newTeacherId)
         if (!teacher) {
           console.error("Teacher not found")
           return
         }
 
+        setIsAssignmentLoading(true)
         try {
           const conflictInfo = await checkTeacherConflict(
             newTeacherId,
@@ -171,11 +172,14 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
             description: "An error occurred while updating the teacher.",
             variant: "destructive",
           })
+        } finally {
+          setIsAssignmentLoading(false)
         }
       }
     },
     [
       selectedCell,
+      isAssignmentLoading,
       selectedClass,
       selectedSection,
       teachers,
@@ -273,46 +277,53 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
   }, [])
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
-      <h2 className="mb-4 text-xl sm:text-2xl">Weekly schedule</h2>
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <ClassSectionSelector
-          classes={classes}
-          selectedClass={selectedClass}
-          selectedSection={selectedSection}
-          onClassChange={handleClassChange}
-          onSectionChange={handleSectionChange}
-        />
-        <Button variant="outline" onClick={() => setIsManagingClasses(true)}>Manage classes</Button>
-      </div>
-      {!selectedSection && <p className="glass-panel p-5 text-sm text-muted-foreground">Choose a class and section to see its timetable.</p>}
-      {scheduleError && <p role="alert" className="mb-4 text-sm text-destructive">{scheduleError}</p>}
-      {selectedClass &&
-        selectedSection &&
-        (isLoading ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-          </div>
-        ) : (
-          <TimetableGrid key={selectedSection}
-            timeTable={timeTable}
-            days={filteredDays}
-            timeSlots={timeSlots}
-            teachers={teachers}
-            subjects={subjects}
-            classId={selectedClass}
-            sectionId={selectedSection}
-            timetableId={timetableId}
-            lunchSlotIds={lunchSlotIds}
-            onCellClick={handleCellClick}
-          />
-        ))}
-      {selectedClass && selectedSection && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={() => setIsManagingTeachersSubjects(true)}>Manage Teachers and Subjects</Button>
-          <Button onClick={() => setIsManagingTimeSlots(true)}>Edit Time Slots</Button>
+    <div className="flex h-dvh min-w-0 flex-col overflow-hidden">
+      <header className="glass-bar shrink-0">
+        <div className="mx-auto flex h-14 max-w-screen-2xl items-center gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
+          <Button asChild variant="ghost">
+            <Link href="/" aria-label="Back to timetables"><ArrowLeft /> <span className="hidden sm:inline">Timetables</span></Link>
+          </Button>
+          <h1 className="min-w-0 flex-1 truncate text-base sm:text-xl">{name}</h1>
+          <ThemeToggle />
+          <Button variant="ghost" size="icon" aria-label="Timetable settings" onClick={() => setIsSettingsOpen(true)}><Settings /></Button>
         </div>
-      )}
+      </header>
+      <main className="mx-auto flex min-h-0 w-full max-w-screen-2xl flex-1 flex-col gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-3 lg:px-8">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <ClassSectionSelector
+            classes={classes}
+            selectedClass={selectedClass}
+            selectedSection={selectedSection}
+            onClassChange={(id) => selectSection(id, classes.find((item) => item.id === id)?.sections[0]?.id)}
+            onSectionChange={(id) => { if (selectedClass) selectSection(selectedClass, id) }}
+          />
+          <Button variant="outline" onClick={() => setIsManagingClasses(true)}>Classes</Button>
+          <Button variant="outline" onClick={() => setIsManagingTeachersSubjects(true)}>Teachers &amp; subjects</Button>
+          <Button variant="outline" onClick={() => setIsManagingTimeSlots(true)}>Time slots</Button>
+        </div>
+        {!selectedSection && <p className="glass-panel p-5 text-sm text-muted-foreground">Choose a class and section to see its timetable.</p>}
+        {scheduleError && <p role="alert" className="mb-4 text-sm text-destructive">{scheduleError}</p>}
+        {selectedClass &&
+          selectedSection &&
+          (isLoading ? (
+            <div role="status" aria-label="Loading timetable" className="flex min-h-0 flex-1 items-center justify-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            </div>
+          ) : (
+            <TimetableGrid key={selectedSection}
+              timeTable={timeTable.filter((entry) => entry.class_id === selectedClass && entry.section_id === selectedSection)}
+              days={filteredDays}
+              timeSlots={timeSlots}
+              teachers={teachers}
+              subjects={subjects}
+              classId={selectedClass}
+              sectionId={selectedSection}
+              timetableId={timetableId}
+              lunchSlotIds={lunchSlotIds}
+              onCellClick={handleCellClick}
+            />
+          ))}
+      </main>
       <Dialog
         open={!!selectedCell}
         onOpenChange={(open) => {
@@ -336,9 +347,9 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
                   ? `Time: ${timeSlots.find((ts) => ts.id === selectedCell.time_slot_id)?.start_time}`
                   : ""}
               </p>
-              <Select onValueChange={handleTeacherChange}>
+              <Select onValueChange={handleTeacherChange} disabled={isAssignmentLoading}>
                 <SelectTrigger id="teacher">
-                  <SelectValue placeholder="Select a teacher..." />
+                  <SelectValue placeholder={isAssignmentLoading ? "Saving assignment…" : "Select a teacher…"} />
                 </SelectTrigger>
                 <SelectContent>
                   {teachers.map((teacher) => (
@@ -452,6 +463,6 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
           isLoading={isAssignmentLoading}
         />
       )}
-    </main>
+    </div>
   )
 }

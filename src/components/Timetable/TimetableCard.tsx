@@ -1,6 +1,7 @@
 "use client"
 
-import { memo, useCallback, useMemo } from "react"
+import { memo, useMemo } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { 
@@ -28,10 +29,8 @@ interface TimetableCardProps {
 
 export const TimetableCard = memo(({ timetable, onRename, onDelete }: TimetableCardProps) => {
   const router = useRouter()
-
-  const handleOpen = useCallback(() => {
-    router.push(`/timetable/${timetable.id}`)
-  }, [router, timetable.id])
+  const href = `/timetable/${timetable.id}`
+  const prefetch = () => router.prefetch(href)
 
   const formattedUpdatedAt = useMemo(() => {
     try {
@@ -98,13 +97,12 @@ export const TimetableCard = memo(({ timetable, onRename, onDelete }: TimetableC
             <span>Created {formattedCreatedAt}</span>
           </div>
           <Button
-            onClick={handleOpen}
+            asChild
             variant="ghost"
             size="sm"
             className="gap-2 text-primary hover:text-primary hover:bg-primary/10 transition-colors font-medium"
           >
-            Open timetable
-            <ArrowRight className="w-4 h-4" />
+            <Link href={href} prefetch={false} onMouseEnter={prefetch} onFocus={prefetch}>Open timetable <ArrowRight className="w-4 h-4" /></Link>
           </Button>
         </div>
       </div>

@@ -11,6 +11,7 @@ export const useTimetable = (timetableId: string) => {
   const [error, setError] = useState<string | null>(null)
   const { user } = useAuth()
   const readId = useRef(0)
+  const cache = useRef(new Map<string, TimeTableEntry[]>())
   
   const [supabase] = useState(createClient)
 
@@ -23,7 +24,10 @@ export const useTimetable = (timetableId: string) => {
       }
       
       const currentRead = ++readId.current
-      setIsLoading(true)
+      const key = `${user.id}/${classId}/${sectionId}`
+      const cached = cache.current.get(key)
+      setTimeTable(cached ?? [])
+      setIsLoading(!cached)
       setError(null)
 
       try {
@@ -39,7 +43,10 @@ export const useTimetable = (timetableId: string) => {
           throw error
         }
 
-        if (readId.current === currentRead) setTimeTable(data || [])
+        if (readId.current === currentRead) {
+          cache.current.set(key, data ?? [])
+          setTimeTable(data ?? [])
+        }
       } catch (err: any) {
         console.error("Error fetching timetable:", err)
         if (readId.current === currentRead) setError(err.message || "Failed to fetch timetable")
@@ -62,7 +69,8 @@ export const useTimetable = (timetableId: string) => {
     ) => {
       if (!user) throw new Error("Sign in to edit the timetable")
 
-      const currentRead = readId.current
+      // Discard any older refresh before saving to avoid displaying stale assignments.
+      const currentRead = ++readId.current
       setError(null)
 
       try {
@@ -92,6 +100,7 @@ export const useTimetable = (timetableId: string) => {
         }).select()
         if (error) throw error
 
+        cache.current.clear()
         if (readId.current === currentRead) {
           const updated = data.find((entry) => entry.class_id === classId && entry.section_id === sectionId)
           if (updated) {

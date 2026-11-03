@@ -117,9 +117,12 @@
   }
 }
 
-@container (min-width: 52rem) {
-  .schedule-week { display: table; }
-  .schedule-day { display: none; }
+@media (min-height: 36rem) {
+  @container (min-width: 52rem) {
+    .schedule-week { display: table; }
+    .schedule-week td > * { min-height: 2.6rem; }
+    .schedule-day { display: none; }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
