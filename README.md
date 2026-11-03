@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/timetable-banner.svg" width="960" alt="Timetable Manager. Plan classes, teachers and weekly schedules.">
+<img src="docs/timetable-banner.png" width="960" alt="Timetable Manager. Plan classes, teachers and weekly schedules.">
 
 [Open the app](https://timetable-management-project.vercel.app/) · [Set up locally](#local-setup) · [Run checks](#verification)
 
