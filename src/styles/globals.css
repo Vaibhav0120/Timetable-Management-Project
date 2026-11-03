@@ -1,112 +1,130 @@
-/* styles/globals.css */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
- 
+
 @layer base {
   :root {
-    /* Light Mode - Soft & Airy */
-    --background: 280 20% 97.8%;
-    --foreground: 216 30% 8.2%;
-
-    --card: 216 30% 87.1%;
-    --card-foreground: 216 30% 8.2%;
- 
-    --popover: 280 20% 97.8%;
-    --popover-foreground: 216 30% 8.2%;
- 
-    --primary: 216 48% 45.9%;
-    --primary-foreground: 280 20% 97.8%;
- 
-    --secondary: 216 30% 87.1%;
-    --secondary-foreground: 216 30% 8.2%;
- 
-    --muted: 216 30% 90%;
-    --muted-foreground: 216 20% 50%;
- 
-    --accent: 216 48% 45.9%;
-    --accent-foreground: 280 20% 97.8%;
- 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 280 20% 97.8%;
-
-    --border: 216 30% 85%;
-    --input: 216 30% 90%;
-    --ring: 216 48% 45.9%;
- 
-    --radius: 0.75rem;
+    color-scheme: light;
+    --background: 226 44% 96%;
+    --foreground: 230 34% 16%;
+    --card: 0 0% 100%;
+    --card-foreground: 230 34% 16%;
+    --popover: 228 50% 99%;
+    --popover-foreground: 230 34% 16%;
+    --primary: 237 56% 47%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 227 37% 92%;
+    --secondary-foreground: 231 31% 26%;
+    --muted: 227 35% 92%;
+    --muted-foreground: 227 17% 39%;
+    --accent: 233 63% 92%;
+    --accent-foreground: 236 55% 35%;
+    --destructive: 352 68% 43%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 229 29% 84%;
+    --input: 227 20% 67%;
+    --ring: 237 58% 47%;
+    --success: 158 72% 27%;
+    --warning: 32 89% 28%;
+    --wash-start: 237 92% 80%;
+    --wash-end: 169 68% 76%;
+    --surface-opacity: 0.78;
+    --surface-shadow: 232 36% 32%;
+    --radius: 0.85rem;
   }
- 
-.dark {
-  /* Dark Mode - Deep Charcoal & Warm Accents */
-  --background: 194 13% 20%; /* Primary Background */
-  --foreground: 0 14% 97%; /* Text / Contrast Elements */
 
-  --card: 184 11% 28%; /* Secondary Background / Cards */
-  --card-foreground: 0 14% 97%; /* Text / Contrast Elements */
+  .dark {
+    color-scheme: dark;
+    --background: 232 30% 10%;
+    --foreground: 225 41% 96%;
+    --card: 230 27% 17%;
+    --card-foreground: 225 41% 96%;
+    --popover: 231 27% 16%;
+    --popover-foreground: 225 41% 96%;
+    --primary: 235 88% 77%;
+    --primary-foreground: 234 38% 16%;
+    --secondary: 230 25% 23%;
+    --secondary-foreground: 225 43% 94%;
+    --muted: 230 24% 22%;
+    --muted-foreground: 225 20% 74%;
+    --accent: 234 33% 27%;
+    --accent-foreground: 234 100% 91%;
+    --destructive: 351 83% 73%;
+    --destructive-foreground: 350 53% 15%;
+    --border: 229 22% 30%;
+    --input: 227 16% 47%;
+    --ring: 235 90% 79%;
+    --success: 155 58% 69%;
+    --warning: 39 92% 75%;
+    --wash-start: 241 60% 43%;
+    --wash-end: 174 50% 29%;
+    --surface-opacity: 0.84;
+    --surface-shadow: 230 56% 3%;
+  }
 
-  --popover: 194 13% 20%; /* Primary Background */
-  --popover-foreground: 0 14% 97%; /* Text / Contrast Elements */
-
-  --primary: 27 28% 50%; /* Primary Accent / Buttons / Highlights */
-  --primary-foreground: 194 13% 20%; /* Primary Background */
-
-  --secondary: 184 11% 28%; /* Secondary Background / Cards */
-  --secondary-foreground: 0 14% 97%; /* Text / Contrast Elements */
-
-  --muted: 184 11% 35%; /* Slightly lighter than card for muted */
-  --muted-foreground: 0 14% 90%; /* Less bright text */
-
-  --accent: 27 28% 50%; /* Primary Accent / Buttons / Highlights */
-  --accent-foreground: 194 13% 20%; /* Primary Background */
-
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 194 13% 20%; /* Primary Background */
-
-  --border: 184 11% 25%; /* Border based on card */
-  --input: 184 11% 28%; /* Input based on card */
-  --ring: 0 14% 97%; /* Ring based on text color for contrast */
-}
-}
- 
-@layer base {
   * {
     @apply border-border;
   }
+
   body {
-    @apply bg-background text-foreground transition-colors duration-300;
+    @apply min-h-screen bg-background text-foreground antialiased;
+    background-image:
+      radial-gradient(ellipse at 8% 0%, hsl(var(--wash-start) / 0.35), transparent 38rem),
+      radial-gradient(ellipse at 94% 14%, hsl(var(--wash-end) / 0.28), transparent 38rem);
+    background-repeat: no-repeat;
   }
+
   h1, h2, h3, h4, h5, h6 {
-    @apply font-semibold text-foreground;
+    @apply font-semibold tracking-tight text-foreground;
   }
-  h1 {
-    @apply text-3xl;
-  }
-  h2 {
-    @apply text-2xl;
-  }
-  h3 {
-    @apply text-xl;
-  }
+
+  h1 { @apply text-3xl; }
+  h2 { @apply text-2xl; }
+  h3 { @apply text-xl; }
 }
 
 @layer components {
-  .button-primary {
-    @apply bg-primary text-primary-foreground hover:bg-primary/90 transition-colors px-4 py-2 rounded-lg font-medium;
+  .glass-panel {
+    @apply rounded-2xl border text-card-foreground;
+    background-color: hsl(var(--card) / var(--surface-opacity));
+    box-shadow:
+      0 1px 2px hsl(var(--surface-shadow) / 0.08),
+      0 14px 45px -24px hsl(var(--surface-shadow) / 0.28);
+    backdrop-filter: blur(18px);
   }
-  .button-secondary {
-    @apply bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors px-4 py-2 rounded-lg font-medium;
+
+  .glass-bar {
+    @apply border-b;
+    background-color: hsl(var(--card) / var(--surface-opacity));
+    backdrop-filter: blur(18px);
   }
-  .card-elevated {
-    @apply bg-card text-card-foreground rounded-lg shadow-md;
+
+  .brand-mark {
+    @apply inline-flex shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary;
   }
-  .input-field {
-    @apply bg-input border border-border rounded-lg px-3 py-2 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary;
+
+  .auth-link {
+    @apply rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+  }
+
+  .auth-panel {
+    @apply glass-panel space-y-6 p-5 sm:p-8;
+  }
+
+  .schedule-panel {
+    @apply glass-panel min-w-0 overflow-hidden;
+    container-type: inline-size;
   }
 }
 
-/* Override Next.js portal positioning */
-/* nextjs-portal {
-  left: unset !important;
-  top: unset !important;
-} */
+@container (min-width: 52rem) {
+  .schedule-week { display: table; }
+  .schedule-day { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

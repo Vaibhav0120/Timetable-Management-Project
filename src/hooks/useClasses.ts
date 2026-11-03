@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback, useEffect, useMemo, useRef } from "react"
+import { useState, useCallback, useEffect, useMemo } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useAuth } from "./useAuth"
 import type { Class, Section } from "../types"
@@ -9,14 +9,9 @@ export const useClasses = () => {
   const [classes, setClasses] = useState<Class[]>([])
   const [loading, setLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
-  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null)
   const { user } = useAuth()
   
-  // Lazy initialize Supabase client only once
-  if (!supabaseRef.current) {
-    supabaseRef.current = createClient()
-  }
-  const supabase = supabaseRef.current
+  const [supabase] = useState(createClient)
 
   const fetchClasses = useCallback(async () => {
     if (!user) return
@@ -58,7 +53,9 @@ export const useClasses = () => {
 
   useEffect(() => {
     if (user) {
-      fetchClasses()
+      // Start the remote load when the account or selection changes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void fetchClasses()
     }
   }, [user, fetchClasses])
 

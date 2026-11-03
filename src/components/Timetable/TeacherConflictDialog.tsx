@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -42,9 +43,10 @@ export const TeacherConflictDialog = ({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-5 w-5 text-yellow-600" />
-            <DialogTitle>Teacher Assignment Conflict</DialogTitle>
+            <AlertCircle className="h-5 w-5 text-[hsl(var(--warning))]" />
+            <DialogTitle>Teacher already assigned</DialogTitle>
           </div>
+          <DialogDescription>Choose how to handle two assignments in the same period.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
@@ -100,7 +102,7 @@ export const TeacherConflictDialog = ({
             disabled={isLoading}
             className="order-2"
           >
-            {isLoading ? "Loading..." : "Allow Both Assignments"}
+            {isLoading ? "Loading..." : "Keep both assignments"}
           </Button>
 
           <Button
@@ -109,7 +111,7 @@ export const TeacherConflictDialog = ({
             disabled={isLoading}
             className="order-1 sm:order-3"
           >
-            {isLoading ? "Moving..." : "Move to New Class"}
+            {isLoading ? "Moving..." : "Move teacher"}
           </Button>
         </DialogFooter>
       </DialogContent>

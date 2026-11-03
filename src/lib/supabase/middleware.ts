@@ -1,76 +1,42 @@
-import { createServerClient } from '@supabase/ssr'
-import { NextResponse, type NextRequest } from 'next/server'
+import { createServerClient } from "@supabase/ssr"
+import { NextResponse, type NextRequest } from "next/server"
+import { getSupabaseConfig } from "./config"
+
+const publicRoutes = new Set(["/login", "/signup", "/forgot-password", "/reset-password"])
 
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
+  const pathname = request.nextUrl.pathname
+  // The callback must exchange the code before an authenticated session exists.
+  if (pathname === "/auth/callback") return NextResponse.next({ request })
+
+  let response = NextResponse.next({ request })
+  const { url, key } = getSupabaseConfig()
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll(cookiesToSet, headers) {
+        for (const { name, value } of cookiesToSet) request.cookies.set(name, value)
+        response = NextResponse.next({ request })
+        for (const { name, value, options } of cookiesToSet) {
+          response.cookies.set(name, value, options)
+        }
+        for (const [name, value] of Object.entries(headers ?? {})) response.headers.set(name, value)
+      },
+    },
   })
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet: Array<{ name: string; value: string; options?: any }>) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({
-            request,
-          })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          )
-        },
-      },
-    }
-  )
+  const { data } = await supabase.auth.getClaims()
+  const signedIn = Boolean(data?.claims.sub)
+  const destination = !signedIn && !publicRoutes.has(pathname)
+    ? "/login"
+    : signedIn && (pathname === "/login" || pathname === "/signup") ? "/" : null
 
-  // IMPORTANT: Avoid writing any logic between createServerClient and
-  // supabase.auth.getUser(). A simple mistake could make it very hard to debug
-  // issues with users being randomly logged out.
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  const publicRoutes = ["/login", "/signup", "/forgot-password", "/reset-password"]
-  const isPublicRoute = publicRoutes.some(route => 
-    request.nextUrl.pathname === route || request.nextUrl.pathname.startsWith(route + "/")
-  )
-  
-  // Allow timetable routes for authenticated users
-  const isTimetableRoute = request.nextUrl.pathname.startsWith("/timetable/")
-
-  // If the user is not signed in and the current path is not a public route, redirect to /login
-  if (!user && !isPublicRoute) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    return NextResponse.redirect(url)
+  if (destination) {
+    const redirect = NextResponse.redirect(new URL(destination, request.url))
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie)
+    response = redirect
   }
 
-  // If the user is signed in and tries to access /login or /signup, redirect to /
-  if (user && ["/login", "/signup"].includes(request.nextUrl.pathname)) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/'
-    return NextResponse.redirect(url)
-  }
-  
-  // Timetable routes require authentication (already checked above)
-
-  // IMPORTANT: You *must* return the supabaseResponse object as it is. If you're
-  // creating a new response object with NextResponse.next() make sure to:
-  // 1. Pass the request in it, like so:
-  //    const myNewResponse = NextResponse.next({ request })
-  // 2. Copy over the cookies, like so:
-  //    myNewResponse.cookies.setAll(supabaseResponse.cookies.getAll())
-  // 3. Change the myNewResponse object to fit your needs, but avoid changing
-  //    the cookies!
-  // 4. Finally:
-  //    return myNewResponse
-  // If this is not done, you may be causing the browser and server to go out
-  // of sync and terminate the user's session prematurely.
-
-  return supabaseResponse
+  response.headers.set("Cache-Control", "private, no-store")
+  return response
 }

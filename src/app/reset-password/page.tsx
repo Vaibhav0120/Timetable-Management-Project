@@ -1,370 +1,79 @@
 "use client"
 
-import type React from "react"
-
-import { useState, useEffect, Suspense } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useState, useEffect, type FormEvent } from "react"
 import Link from "next/link"
-import { createClient } from "@/lib/supabase/client"
+import { AuthShell } from "@/components/auth/AuthShell"
+import { AuthError, AuthSubmit, NewPasswordFields } from "@/components/auth/AuthFields"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { toast } from "@/components/ui/use-toast"
-import { ThemeToggle } from "@/components/theme/ThemeToggle"
-import { Lock, ArrowRight, Calendar, CheckCircle2, XCircle } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
 
-function ResetPasswordForm() {
-  const [password, setPassword] = useState("")
-  const [confirmPassword, setConfirmPassword] = useState("")
-  const [loading, setLoading] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [success, setSuccess] = useState(false)
-  const router = useRouter()
-  const searchParams = useSearchParams()
-  const supabase = createClient()
+export default function ResetPassword() {
+  const [session, setSession] = useState<"checking" | "ready" | "expired">("checking")
+  const [pending, setPending] = useState(false)
+  const [updated, setUpdated] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    // Check if user is authenticated (they should be after clicking the reset link)
-    const checkAuth = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) {
-        // If no user, check if there's a code in the URL (might be direct link)
-        const code = searchParams.get("code")
-        if (!code) {
-          toast({
-            title: "Invalid Link",
-            description: "This password reset link is invalid or has expired. Please request a new one.",
-            variant: "destructive",
-          })
-          // Redirect to forgot password after a delay
-          setTimeout(() => {
-            router.push("/forgot-password")
-          }, 3000)
-        }
-      }
-    }
-    checkAuth()
-  }, [searchParams, router, supabase])
+    let active = true
+    createClient().auth.getUser().then(({ data }) => {
+      if (active) setSession(data.user ? "ready" : "expired")
+    }).catch(() => {
+      if (active) setSession("expired")
+    })
+    return () => { active = false }
+  }, [])
 
-  // Password validation
-  const getPasswordStrength = (pwd: string) => {
-    if (pwd.length === 0) return { strength: 0, label: "", checks: [] }
-    
-    const checks = {
-      length: pwd.length >= 8,
-      uppercase: /[A-Z]/.test(pwd),
-      lowercase: /[a-z]/.test(pwd),
-      number: /[0-9]/.test(pwd),
-      special: /[^A-Za-z0-9]/.test(pwd),
-    }
-    
-    const strength = Object.values(checks).filter(Boolean).length
-    const labels = ["Weak", "Fair", "Good", "Strong", "Very Strong"]
-    
-    return {
-      strength,
-      label: labels[strength - 1] || "",
-      checks,
-    }
-  }
+  async function savePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (session !== "ready") return
 
-  const passwordStrength = getPasswordStrength(password)
-  const passwordsMatch = password && confirmPassword && password === confirmPassword
-
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault()
-    
-    if (!password || !confirmPassword) {
-      toast({
-        title: "Validation Error",
-        description: "Please fill in all fields",
-        variant: "destructive",
-      })
+    const fields = new FormData(event.currentTarget)
+    const password = String(fields.get("password"))
+    if (password !== fields.get("confirmPassword")) {
+      setError("Passwords don’t match.")
       return
     }
 
-    if (password !== confirmPassword) {
-      toast({
-        title: "Password Mismatch",
-        description: "Passwords do not match. Please try again.",
-        variant: "destructive",
-      })
-      return
-    }
-
-    if (password.length < 8) {
-      toast({
-        title: "Weak Password",
-        description: "Password must be at least 8 characters long.",
-        variant: "destructive",
-      })
-      return
-    }
-
-    setLoading(true)
-
+    setError(null)
+    setPending(true)
     try {
-      const { error } = await supabase.auth.updateUser({
-        password: password,
-      })
-
-      if (error) {
-        toast({
-          title: "Error",
-          description: error.message,
-          variant: "destructive",
-        })
-        setLoading(false)
-        return
-      }
-
-      setSuccess(true)
-      toast({
-        title: "Password Updated!",
-        description: "Your password has been successfully updated.",
-      })
-
-      // Redirect to login after 2 seconds
-      setTimeout(() => {
-        router.push("/login")
-      }, 2000)
-    } catch (error: any) {
-      console.error("Error resetting password:", error)
-      toast({
-        title: "Error",
-        description: "An unexpected error occurred. Please try again.",
-        variant: "destructive",
-      })
-      setLoading(false)
+      const supabase = createClient()
+      const { error } = await supabase.auth.updateUser({ password })
+      if (error) throw error
+      await supabase.auth.signOut({ scope: "local" })
+      setUpdated(true)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Couldn’t update your password. Try again.")
+    } finally {
+      setPending(false)
     }
   }
 
-  if (success) {
+  if (updated) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="w-full max-w-md">
-          <div className="flex justify-end mb-3">
-            <ThemeToggle />
-          </div>
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl border bg-card mb-4">
-              <CheckCircle2 className="w-7 h-7 text-foreground" />
-            </div>
-            <h1 className="text-3xl font-semibold text-foreground mb-2">Password updated</h1>
-            <p className="text-muted-foreground">Your password has been successfully changed</p>
-          </div>
+      <AuthShell title="Password updated" description="You can sign in with your new password.">
+        <Button asChild className="min-h-11 w-full"><Link href="/login">Sign in</Link></Button>
+      </AuthShell>
+    )
+  }
 
-          <div className="rounded-2xl border bg-card p-8 space-y-6">
-            <div className="space-y-4 text-center">
-              <p className="text-muted-foreground">
-                You can now sign in with your new password.
-              </p>
-            </div>
-
-            <Link href="/login" className="block">
-              <Button className="w-full h-11 font-semibold">
-                Go to Login
-                <ArrowRight className="ml-2 w-4 h-4" />
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </div>
+  if (session === "expired") {
+    return (
+      <AuthShell title="Request a new reset link" description="This link is missing, expired, or already used.">
+        <Button asChild className="min-h-11 w-full"><Link href="/forgot-password">Request reset link</Link></Button>
+      </AuthShell>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md">
-        <div className="flex justify-end mb-3">
-          <ThemeToggle />
-        </div>
-        {/* Logo/Brand Section */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl border bg-card mb-4">
-            <Calendar className="w-7 h-7 text-foreground" />
-          </div>
-          <h1 className="text-3xl font-semibold text-foreground mb-2">Reset password</h1>
-          <p className="text-muted-foreground">Enter your new password below</p>
-        </div>
-
-        {/* Reset Password Card */}
-        <div className="rounded-2xl border bg-card p-8 space-y-6">
-          <form onSubmit={handleResetPassword} className="space-y-5">
-            {/* Password Field */}
-            <div className="space-y-2">
-              <Label htmlFor="password" className="font-medium">
-                New Password
-              </Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Enter your new password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="pl-10 pr-10 h-11"
-                  required
-                  disabled={loading}
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  tabIndex={-1}
-                >
-                  {showPassword ? (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.29 3.29m0 0A9.97 9.97 0 015.12 5.12m3.47 3.47L12 12m-3.41-3.41l3.47 3.47M12 12l3.41 3.41m0 0A9.97 9.97 0 0118.88 18.88m-3.47-3.47L12 12m3.41 3.41L21 21" />
-                    </svg>
-                  ) : (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                  )}
-                </button>
-              </div>
-              
-              {/* Password Strength Indicator */}
-              {password && (
-                <div className="space-y-2 pt-2">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                      <div
-                        className={`h-full transition-all duration-300 ${
-                          passwordStrength.strength <= 2
-                            ? "bg-red-500"
-                            : passwordStrength.strength <= 3
-                            ? "bg-yellow-500"
-                            : "bg-green-500"
-                        }`}
-                        style={{ width: `${(passwordStrength.strength / 5) * 100}%` }}
-                      />
-                    </div>
-                    {passwordStrength.label && (
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {passwordStrength.label}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Confirm Password Field */}
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword" className="font-medium">
-                Confirm New Password
-              </Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                <Input
-                  id="confirmPassword"
-                  type={showConfirmPassword ? "text" : "password"}
-                  placeholder="Confirm your new password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className={`pl-10 pr-10 h-11 ${
-                    confirmPassword && !passwordsMatch
-                      ? "border-red-500 focus-visible:ring-red-500"
-                      : confirmPassword && passwordsMatch
-                      ? "border-green-500 focus-visible:ring-green-500"
-                      : ""
-                  }`}
-                  required
-                  disabled={loading}
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  tabIndex={-1}
-                >
-                  {showConfirmPassword ? (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.29 3.29m0 0A9.97 9.97 0 015.12 5.12m3.47 3.47L12 12m-3.41-3.41l3.47 3.47M12 12l3.41 3.41m0 0A9.97 9.97 0 0118.88 18.88m-3.47-3.47L12 12m3.41 3.41L21 21" />
-                    </svg>
-                  ) : (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                  )}
-                </button>
-              </div>
-              {confirmPassword && (
-                <p
-                  className={`text-xs flex items-center gap-1 ${
-                    passwordsMatch ? "text-green-600" : "text-red-600"
-                  }`}
-                >
-                  {passwordsMatch ? (
-                    <>
-                      <CheckCircle2 className="w-3 h-3" />
-                      Passwords match
-                    </>
-                  ) : (
-                    <>
-                      <XCircle className="w-3 h-3" />
-                      Passwords do not match
-                    </>
-                  )}
-                </p>
-              )}
-            </div>
-
-            {/* Submit Button */}
-            <Button
-              type="submit"
-              className="w-full h-11 font-semibold"
-              disabled={loading || !passwordsMatch || passwordStrength.strength < 2}
-            >
-              {loading ? (
-                <span className="flex items-center justify-center">
-                  <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  Updating password...
-                </span>
-              ) : (
-                <span className="flex items-center justify-center">
-                  Update Password
-                  <ArrowRight className="ml-2 w-4 h-4" />
-                </span>
-              )}
-            </Button>
-          </form>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export default function ResetPassword() {
-  return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="w-full max-w-md">
-          <div className="flex justify-end mb-3">
-            <ThemeToggle />
-          </div>
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl border bg-card mb-4">
-              <Calendar className="w-7 h-7 text-foreground" />
-            </div>
-            <h1 className="text-3xl font-semibold text-foreground mb-2">Reset password</h1>
-            <p className="text-muted-foreground">Loading...</p>
-          </div>
-        </div>
-      </div>
-    }>
-      <ResetPasswordForm />
-    </Suspense>
+    <AuthShell title="Reset password" description="Choose a new password for your account.">
+      {session === "checking" ? <p role="status" className="text-sm text-muted-foreground">Checking your reset link…</p> : (
+        <form onSubmit={savePassword} className="grid gap-4">
+          <NewPasswordFields disabled={pending} />
+          <AuthError message={error} />
+          <AuthSubmit pending={pending}>{pending ? "Saving password…" : "Save password"}</AuthSubmit>
+        </form>
+      )}
+    </AuthShell>
   )
 }

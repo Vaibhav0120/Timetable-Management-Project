@@ -1,70 +1,44 @@
-import { memo, useMemo } from "react"
-import { TableCell } from "@/components/ui/table"
-import type { TimeTableEntry, Teacher, Subject, Day } from "../../types"
-import { LUNCH_LETTERS } from "@/constants"
+import { Coffee, Plus } from "lucide-react"
+import type { TimeTableEntry, Teacher, Subject } from "@/types"
 
 interface TimetableCellProps {
-  entry: TimeTableEntry | undefined
+  entry: TimeTableEntry
   teachers: Teacher[]
   subjects: Subject[]
-  day: Day
-  isLunch?: boolean
-  showLunchText?: boolean
+  label: string
+  isLunch: boolean
   onClick: () => void
 }
 
-export const TimetableCell = memo(({ entry, teachers, subjects, day, isLunch = false, showLunchText = false, onClick }: TimetableCellProps) => {
-  const teacherName = useMemo(() => {
-    if (!entry?.teacher_id) return ""
-    return teachers.find((t) => t.id === entry.teacher_id)?.name || ""
-  }, [entry?.teacher_id, teachers])
-
-  const subjectName = useMemo(() => {
-    if (!entry?.subject_id) return ""
-    return subjects.find((s) => s.id === entry.subject_id)?.name || ""
-  }, [entry?.subject_id, subjects])
+export function TimetableCell({ entry, teachers, subjects, label, isLunch, onClick }: TimetableCellProps) {
+  const teacher = teachers.find(({ id }) => id === entry.teacher_id)
+  const subject = subjects.find(({ id }) => id === entry.subject_id)
 
   if (isLunch) {
-    // Saturday (id: 6) shows lunch symbol, others show letters
-    if (day.id === 6) {
-      return (
-        <TableCell className="bg-yellow-50 text-center">
-          <div className="flex items-center justify-center h-20">
-            <span className="text-2xl">🍽️</span>
-          </div>
-        </TableCell>
-      )
-    }
-    
-    // Show one letter per day: Monday=L, Tuesday=U, Wednesday=N, Thursday=C, Friday=H
-    const letterIndex = day.id - 1
-    const letter = LUNCH_LETTERS[letterIndex] || ""
     return (
-      <TableCell className="bg-yellow-50 text-center">
-        <div className="flex items-center justify-center h-20">
-          {showLunchText ? (
-            <span className="text-lg font-bold text-yellow-800">{letter}</span>
-          ) : (
-            <span className="text-yellow-800 opacity-50">-</span>
-          )}
-        </div>
-      </TableCell>
+      <div className="flex min-h-14 items-center gap-2 rounded-md bg-[hsl(var(--warning)/0.08)] px-2.5 text-xs text-[hsl(var(--warning))]">
+        <Coffee className="size-4 shrink-0" aria-hidden="true" /> Lunch
+      </div>
     )
   }
 
   return (
-    <TableCell className="cursor-pointer hover:bg-gray-100" onClick={onClick}>
-      {entry && entry.teacher_id ? (
+    <button
+      type="button"
+      aria-label={teacher ? `Edit ${label}, ${teacher.name}` : `Assign teacher, ${label}`}
+      className="flex min-h-14 w-full min-w-0 flex-col items-start justify-center gap-0.5 break-words rounded-md px-2.5 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      onClick={onClick}
+    >
+      {teacher ? (
         <>
-          <div>{subjectName}</div>
-          <div>{teacherName}</div>
+          <span className="max-w-full text-sm font-medium">{subject?.name ?? "Class"}</span>
+          <span className="max-w-full text-xs text-muted-foreground">{teacher.name}</span>
         </>
       ) : (
-        "-"
+        <span className="inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
+          <Plus className="size-3.5 shrink-0" aria-hidden="true" /> Assign
+        </span>
       )}
-    </TableCell>
+    </button>
   )
-})
-
-TimetableCell.displayName = "TimetableCell"
-
+}

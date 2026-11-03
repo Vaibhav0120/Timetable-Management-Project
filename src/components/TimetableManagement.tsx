@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useCallback, useEffect, useRef } from "react"
+import { useState, useCallback, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useToast } from "@/components/ui/use-toast"
 import { ClassSectionSelector } from "./ClassSection/ClassSectionSelector"
 import { ClassSectionManager } from "./ClassSection/ClassSectionManager"
@@ -49,7 +49,6 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
   const [isConflictDialogOpen, setIsConflictDialogOpen] = useState(false)
   const [pendingAssignment, setPendingAssignment] = useState<PendingTeacherAssignment | null>(null)
   const [isAssignmentLoading, setIsAssignmentLoading] = useState(false)
-  const hasInitializedRef = useRef<string | null>(null)
   
   // Use timetable settings hook instead of localStorage
   const {
@@ -71,7 +70,7 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
     [enabledDays, updateEnabledDays],
   )
   
-  const filteredDays = DAYS.filter((day) => enabledDays.includes(day.id))
+  const filteredDays = useMemo(() => DAYS.filter((day) => enabledDays.includes(day.id)), [enabledDays])
 
   const { classes, addClass, updateClass, deleteClass, addSection, updateSection, deleteSection } = useClasses()
   const { teachers, addTeacher, updateTeacher, deleteTeacher } = useTeachers()
@@ -80,7 +79,7 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
   const {
     timeTable,
     isLoading,
-    initializeTimeTable,
+    error: scheduleError,
     fetchTimetable,
     updateTeacherInTimeTable,
     clearTimeTable,
@@ -94,37 +93,10 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
     return () => window.removeEventListener("timetable:open-settings", handler as EventListener)
   }, [])
 
-  // Initialize timetable when time slots become available after section is selected
-  useEffect(() => {
-    if (!selectedClass || !selectedSection) {
-      hasInitializedRef.current = null
-      return
-    }
-    
-    const sectionKey = `${selectedClass}-${selectedSection}`
-    const timeSlotsCount = Array.isArray(timeSlots) ? timeSlots.length : 0
-    const timeTableCount = Array.isArray(timeTable) ? timeTable.length : 0
-    
-    if (timeSlotsCount > 0 && !isLoading && hasInitializedRef.current !== sectionKey) {
-      // Only initialize if we don't have entries yet (new timetable or first load)
-      if (timeTableCount === 0 && Array.isArray(timeSlots)) {
-        hasInitializedRef.current = sectionKey
-        initializeTimeTable(selectedClass, selectedSection, filteredDays, timeSlots)
-      }
-    }
-  }, [
-    selectedClass ?? '',
-    selectedSection ?? '',
-    Array.isArray(timeSlots) ? timeSlots.length : 0,
-    isLoading,
-    Array.isArray(timeTable) ? timeTable.length : 0,
-    initializeTimeTable,
-  ])
-
   const handleClassChange = useCallback(
     (classId: string) => {
       clearTimeTable()
-      hasInitializedRef.current = null
+      setSelectedCell(null)
       setSelectedClass(classId)
       setSelectedSection(null)
     },
@@ -135,22 +107,12 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
     async (sectionId: string) => {
       if (!selectedClass) return
       
+      clearTimeTable()
+      setSelectedCell(null)
       setSelectedSection(sectionId)
-      hasInitializedRef.current = null // Reset so effect can initialize if needed
-      
-      // Don't initialize if time slots haven't loaded yet
-      if (!timeSlots || timeSlots.length === 0) {
-        console.warn("Time slots not loaded yet, skipping initialization")
-        // Try to fetch existing timetable entries instead
-        await fetchTimetable(selectedClass, sectionId)
-        return
-      }
-      
-      // If time slots are available, try to fetch first (in case entries already exist)
       await fetchTimetable(selectedClass, sectionId)
-      // The useEffect will handle initialization if no entries exist
     },
-    [selectedClass, fetchTimetable, timeSlots],
+    [selectedClass, clearTimeTable, fetchTimetable],
   )
 
   const handleCellClick = useCallback((entry: TimeTableEntry) => {
@@ -219,7 +181,6 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
       teachers,
       updateTeacherInTimeTable,
       checkTeacherConflict,
-      classes,
       toast,
     ],
   )
@@ -234,17 +195,6 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
 
       setIsAssignmentLoading(true)
       try {
-        // Remove teacher from the conflicting class at this time slot
-        await updateTeacherInTimeTable(
-          null,
-          null,
-          pendingAssignment.conflictInfo.conflict_class_id,
-          pendingAssignment.conflictInfo.conflict_section_id,
-          selectedCell.time_slot_id,
-          selectedCell.day_id,
-        )
-
-        // Add teacher to the new class
         await updateTeacherInTimeTable(
           pendingAssignment.newTeacherId,
           teacher.subject_id,
@@ -252,6 +202,7 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
           selectedCell.section_id,
           selectedCell.time_slot_id,
           selectedCell.day_id,
+          { classId: pendingAssignment.conflictInfo.conflict_class_id, sectionId: pendingAssignment.conflictInfo.conflict_section_id },
         )
 
         setIsConflictDialogOpen(false)
@@ -322,11 +273,9 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
   }, [])
 
   return (
-    <div className="container mx-auto p-4">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-bold">Timetable Management System</h1>
-      </div>
-      <div className="mb-4 flex items-center space-x-2">
+    <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+      <h2 className="mb-4 text-xl sm:text-2xl">Weekly schedule</h2>
+      <div className="mb-5 flex flex-wrap items-center gap-2">
         <ClassSectionSelector
           classes={classes}
           selectedClass={selectedClass}
@@ -334,8 +283,10 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
           onClassChange={handleClassChange}
           onSectionChange={handleSectionChange}
         />
-        <Button onClick={() => setIsManagingClasses(true)}>Manage Classes</Button>
+        <Button variant="outline" onClick={() => setIsManagingClasses(true)}>Manage classes</Button>
       </div>
+      {!selectedSection && <p className="glass-panel p-5 text-sm text-muted-foreground">Choose a class and section to see its timetable.</p>}
+      {scheduleError && <p role="alert" className="mb-4 text-sm text-destructive">{scheduleError}</p>}
       {selectedClass &&
         selectedSection &&
         (isLoading ? (
@@ -343,20 +294,21 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
           </div>
         ) : (
-          <TimetableGrid
+          <TimetableGrid key={selectedSection}
             timeTable={timeTable}
             days={filteredDays}
             timeSlots={timeSlots}
             teachers={teachers}
             subjects={subjects}
-            enabledDays={enabledDays}
+            classId={selectedClass}
+            sectionId={selectedSection}
             timetableId={timetableId}
             lunchSlotIds={lunchSlotIds}
             onCellClick={handleCellClick}
           />
         ))}
       {selectedClass && selectedSection && (
-        <div className="mt-4 flex space-x-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => setIsManagingTeachersSubjects(true)}>Manage Teachers and Subjects</Button>
           <Button onClick={() => setIsManagingTimeSlots(true)}>Edit Time Slots</Button>
         </div>
@@ -371,7 +323,8 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Assign Teacher</DialogTitle>
+            <DialogTitle>Assign teacher</DialogTitle>
+            <DialogDescription>Select a teacher for this period.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div>
@@ -407,9 +360,10 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
       <Dialog open={isManagingClasses} onOpenChange={setIsManagingClasses}>
         <DialogContent className="max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle>Manage Classes and Sections</DialogTitle>
+            <DialogTitle>Classes and sections</DialogTitle>
+            <DialogDescription>Organize the sections you schedule.</DialogDescription>
           </DialogHeader>
-          <div className="flex-grow overflow-y-auto pr-6">
+          <div className="min-w-0 flex-grow overflow-y-auto pr-1 sm:pr-3">
             <ClassSectionManager
               classes={classes}
               addClass={addClass}
@@ -425,20 +379,23 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
       <Dialog open={isManagingTimeSlots} onOpenChange={setIsManagingTimeSlots}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Manage Time Slots</DialogTitle>
+            <DialogTitle>Time slots</DialogTitle>
+            <DialogDescription>Add or edit the periods in your schedule.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <TimeSlotManager
               timeSlots={timeSlots}
               addTimeSlot={addTimeSlot}
-              updateTimeSlot={updateTimeSlot}
+
               deleteTimeSlot={deleteTimeSlot}
               onEditTimeSlot={(timeSlot) => setEditingTimeSlot(timeSlot)}
             />
           </div>
         </DialogContent>
       </Dialog>
-      <TimeSlotEditor timeSlot={editingTimeSlot} onUpdate={updateTimeSlot} onClose={() => setEditingTimeSlot(null)} />
+      {editingTimeSlot && (
+        <TimeSlotEditor key={editingTimeSlot.id} timeSlot={editingTimeSlot} onUpdate={updateTimeSlot} onClose={() => setEditingTimeSlot(null)} />
+      )}
 
       <TimetableSettingsDialog
         open={isSettingsOpen}
@@ -454,9 +411,10 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
       <Dialog open={isManagingTeachersSubjects} onOpenChange={setIsManagingTeachersSubjects}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle>Manage Teachers and Subjects</DialogTitle>
+            <DialogTitle>Teachers and subjects</DialogTitle>
+            <DialogDescription>Manage teaching staff and their subjects.</DialogDescription>
           </DialogHeader>
-          <div className="flex-grow overflow-y-auto pr-6">
+          <div className="min-w-0 flex-grow overflow-y-auto pr-1 sm:pr-3">
             <TeacherSubjectManager
               teachers={teachers}
               subjects={subjects}
@@ -494,7 +452,6 @@ export const TimetableManagement = ({ timetableId }: TimetableManagementProps) =
           isLoading={isAssignmentLoading}
         />
       )}
-    </div>
+    </main>
   )
 }
-

@@ -37,17 +37,17 @@ export const TeacherSubjectManager: React.FC<TeacherSubjectManagerProps> = ({
       <div className="space-y-2">
         <h3 className="text-lg font-semibold">Teachers</h3>
         {teachers.map((teacher) => (
-          <div key={teacher.id} className="flex items-center gap-2">
+          <div key={teacher.id} className="flex flex-wrap items-center gap-2">
             <Input
               value={teacher.name}
               onChange={(e) => updateTeacher(teacher.id, e.target.value, teacher.subject_id)}
-              className="flex-grow"
+              className="min-w-0 flex-1 basis-32"
             />
             <Select
               defaultValue={teacher.subject_id}
               onValueChange={(value) => updateTeacher(teacher.id, teacher.name, value)}
             >
-              <SelectTrigger className="w-[180px]">
+              <SelectTrigger className="min-w-0 flex-1 basis-28 sm:max-w-48">
                 <SelectValue placeholder="Select a subject" />
               </SelectTrigger>
               <SelectContent>
@@ -63,15 +63,15 @@ export const TeacherSubjectManager: React.FC<TeacherSubjectManagerProps> = ({
             </Button>
           </div>
         ))}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             placeholder="New teacher name"
             value={newTeacherName}
             onChange={(e) => setNewTeacherName(e.target.value)}
-            className="flex-grow"
+            className="min-w-0 flex-1 basis-32"
           />
           <Select value={newTeacherSubject} onValueChange={setNewTeacherSubject}>
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="min-w-0 flex-1 basis-28 sm:max-w-48">
               <SelectValue placeholder="Select a subject" />
             </SelectTrigger>
             <SelectContent>
@@ -98,23 +98,23 @@ export const TeacherSubjectManager: React.FC<TeacherSubjectManagerProps> = ({
       <div className="space-y-2">
         <h3 className="text-lg font-semibold">Subjects</h3>
         {subjects.map((subject) => (
-          <div key={subject.id} className="flex items-center gap-2">
+          <div key={subject.id} className="flex flex-wrap items-center gap-2">
             <Input
               value={subject.name}
               onChange={(e) => updateSubject(subject.id, e.target.value)}
-              className="flex-grow"
+              className="min-w-0 flex-1 basis-32"
             />
             <Button variant="destructive" onClick={() => deleteSubject(subject.id)}>
               Delete
             </Button>
           </div>
         ))}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             placeholder="New subject name"
             value={newSubjectName}
             onChange={(e) => setNewSubjectName(e.target.value)}
-            className="flex-grow"
+            className="min-w-0 flex-1 basis-32"
           />
           <Button
             onClick={async () => {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useCallback, useRef } from "react"
+import { useState, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -21,18 +21,15 @@ import type { Timetable } from "@/types"
 export const TimetableDashboard = () => {
   const { toast } = useToast()
   const router = useRouter()
-  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null)
   
-  if (!supabaseRef.current) {
-    supabaseRef.current = createClient()
-  }
-  const supabase = supabaseRef.current
-  const { timetables, isLoading, createTimetable, updateTimetable, deleteTimetable, fetchTimetables } = useTimetables()
+  const [supabase] = useState(createClient)
+  const { timetables, isLoading, loadError, createTimetable, updateTimetable, deleteTimetable, fetchTimetables } = useTimetables()
   
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [isRenameDialogOpen, setIsRenameDialogOpen] = useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [selectedTimetable, setSelectedTimetable] = useState<Timetable | null>(null)
+  const [creating, setCreating] = useState(false)
   const [newTimetableName, setNewTimetableName] = useState("")
   const [renameValue, setRenameValue] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
@@ -52,6 +49,7 @@ export const TimetableDashboard = () => {
   }, [supabase, toast, router])
 
   const handleCreateTimetable = async () => {
+    if (creating) return
     if (!newTimetableName.trim()) {
       toast({
         title: "Validation Error",
@@ -61,6 +59,7 @@ export const TimetableDashboard = () => {
       return
     }
 
+    setCreating(true)
     try {
       const timetable = await createTimetable(newTimetableName)
       toast({
@@ -69,8 +68,6 @@ export const TimetableDashboard = () => {
       })
       setIsCreateDialogOpen(false)
       setNewTimetableName("")
-      // Refresh timetables to ensure UI is updated
-      await fetchTimetables()
       // Navigate to the timetable editor
       router.push(`/timetable/${timetable.id}`)
     } catch (error: any) {
@@ -79,8 +76,8 @@ export const TimetableDashboard = () => {
         description: error.message || "Failed to create timetable",
         variant: "destructive",
       })
-      setIsCreateDialogOpen(false)
-      setNewTimetableName("")
+    } finally {
+      setCreating(false)
     }
   }
 
@@ -176,25 +173,24 @@ export const TimetableDashboard = () => {
   }, [timetables, searchQuery])
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-dvh">
       {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-sm shadow-sm">
+      <header className="glass-bar sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10">
+              <div className="brand-mark size-10">
                 <Calendar className="w-5 h-5 text-primary" />
               </div>
               <div>
-                <h1 className="text-lg font-bold text-foreground">Timetable Manager</h1>
-                <p className="text-xs text-muted-foreground">Manage your schedules effortlessly</p>
+                <span className="text-sm font-semibold tracking-tight sm:text-base">Timetable Manager</span>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <ThemeToggle />
               <Button onClick={handleLogout} variant="outline" className="gap-2 hover:bg-primary/10 hover:text-primary hover:border-primary transition-colors">
                 <LogOut className="w-4 h-4" />
-                Logout
+                Sign out
               </Button>
             </div>
           </div>
@@ -202,13 +198,18 @@ export const TimetableDashboard = () => {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+        <div className="mb-7">
+          <h1 className="text-3xl sm:text-4xl">Your timetables</h1>
+          <p className="mt-2 text-sm text-muted-foreground sm:text-base">Create and manage class schedules in one place.</p>
+        </div>
         {/* Actions Bar */}
         <div className="flex flex-col sm:flex-row gap-4 mb-8">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
             <Input
-              placeholder="Search timetables..."
+              aria-label="Search timetables"
+              placeholder="Search timetables…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-10 h-11 border border-border rounded-lg bg-card focus:ring-2 focus:ring-primary transition-colors"
@@ -220,7 +221,7 @@ export const TimetableDashboard = () => {
             className="h-11 gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-medium rounded-lg transition-all hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-5 h-5" />
-            Create New Timetable
+            New timetable
           </Button>
         </div>
 
@@ -232,11 +233,16 @@ export const TimetableDashboard = () => {
               <p className="text-muted-foreground">Loading timetables...</p>
             </div>
           </div>
+        ) : loadError ? (
+          <div className="glass-panel p-6 text-center">
+            <p role="alert" className="mb-4 text-sm text-destructive">{loadError}</p>
+            <Button variant="outline" onClick={() => void fetchTimetables()}>Try again</Button>
+          </div>
         ) : filteredTimetables.length === 0 ? (
-          <div className="rounded-xl border border-border bg-card p-12 text-center shadow-sm">
+          <div className="glass-panel px-5 py-12 text-center sm:py-16">
             {searchQuery ? (
               <>
-                <Calendar className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
+                <Calendar className="mx-auto mb-4 size-9 text-primary" />
                 <h3 className="text-xl font-semibold text-foreground mb-2">No timetables found</h3>
                 <p className="text-muted-foreground mb-6">Try adjusting your search query</p>
                 <Button
@@ -249,7 +255,7 @@ export const TimetableDashboard = () => {
               </>
             ) : (
               <>
-                <Calendar className="w-16 h-16 text-muted-foreground/40 mx-auto mb-4" />
+                <Calendar className="mx-auto mb-4 size-9 text-primary" />
                 <h3 className="text-xl font-semibold text-foreground mb-2">No timetables yet</h3>
                 <p className="text-muted-foreground mb-6">Create your first timetable to get started</p>
                 <Button
@@ -279,14 +285,14 @@ export const TimetableDashboard = () => {
         <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Create New Timetable</DialogTitle>
+              <DialogTitle>New timetable</DialogTitle>
               <DialogDescription>
                 Give your timetable a name to get started
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <Input
-                placeholder="e.g., Spring 2024 Schedule"
+                placeholder="e.g. Spring term"
                 value={newTimetableName}
                 onChange={(e) => setNewTimetableName(e.target.value)}
                 onKeyDown={(e) => {
@@ -308,8 +314,9 @@ export const TimetableDashboard = () => {
                 </Button>
                 <Button
                   onClick={handleCreateTimetable}
+                  disabled={creating}
                 >
-                  Create
+                  {creating ? "Creating…" : "Create"}
                 </Button>
               </div>
             </div>

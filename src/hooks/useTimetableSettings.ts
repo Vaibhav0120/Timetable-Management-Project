@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback, useEffect, useMemo, useRef } from "react"
+import { useState, useCallback, useEffect, useMemo } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useAuth } from "./useAuth"
 import type { TimetableSettings } from "../types"
@@ -9,14 +9,9 @@ export const useTimetableSettings = (timetableId: string) => {
   const [settings, setSettings] = useState<TimetableSettings | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null)
   const { user } = useAuth()
   
-  // Lazy initialize Supabase client only once
-  if (!supabaseRef.current) {
-    supabaseRef.current = createClient()
-  }
-  const supabase = supabaseRef.current
+  const [supabase] = useState(createClient)
 
   const createDefaultSettings = useCallback(async () => {
     if (!user || !timetableId) return null
@@ -260,7 +255,9 @@ export const useTimetableSettings = (timetableId: string) => {
 
   useEffect(() => {
     if (user && timetableId) {
-      fetchSettings()
+      // Start the remote load when the account or selection changes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void fetchSettings()
     }
   }, [user, timetableId, fetchSettings])
 

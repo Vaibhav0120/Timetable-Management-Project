@@ -42,7 +42,7 @@ export function TimetableSettingsDialog({
 
         <div className="grid gap-6 py-2">
           <section className="grid gap-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Label className="font-medium">Enabled days</Label>
               <div className="flex gap-2">
                 <Button
@@ -83,7 +83,7 @@ export function TimetableSettingsDialog({
           </section>
 
           <section className="grid gap-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 gap-3">
               <Label className="font-medium">Lunch slots</Label>
               <div className="flex items-center gap-2">
                 <Label htmlFor="maxLunch" className="text-sm text-muted-foreground">
@@ -111,7 +111,7 @@ export function TimetableSettingsDialog({
                   {timeSlots.map((ts) => {
                     const checked = lunchSlotIds.includes(ts.id)
                     return (
-                      <label key={ts.id} className="flex items-center justify-between gap-3 text-sm">
+                      <label key={ts.id} className="flex flex-wrap items-center justify-between gap-2 gap-3 text-sm">
                         <span className="text-foreground">
                           {ts.start_time} – {ts.end_time}
                         </span>

@@ -18,9 +18,9 @@ export const ClassSectionSelector: React.FC<ClassSectionSelectorProps> = ({
   onSectionChange,
 }) => {
   return (
-    <div className="flex items-center space-x-2">
+    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
       <Select onValueChange={onClassChange} value={selectedClass || undefined}>
-        <SelectTrigger className="w-[200px]">
+        <SelectTrigger aria-label="Class" className="min-h-11 min-w-0 flex-1 sm:w-40 sm:flex-none">
           <SelectValue placeholder="Select a class" />
         </SelectTrigger>
         <SelectContent>
@@ -33,7 +33,7 @@ export const ClassSectionSelector: React.FC<ClassSectionSelectorProps> = ({
       </Select>
       {selectedClass && (
         <Select onValueChange={onSectionChange} value={selectedSection || undefined}>
-          <SelectTrigger className="w-[200px]">
+          <SelectTrigger aria-label="Section" className="min-h-11 min-w-0 flex-1 sm:w-40 sm:flex-none">
             <SelectValue placeholder="Select a section" />
           </SelectTrigger>
           <SelectContent>

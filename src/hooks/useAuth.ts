@@ -1,63 +1,23 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
-import { createClient } from "@/lib/supabase/client"
+import { useEffect, useState } from "react"
 import type { User } from "@supabase/supabase-js"
+import { createClient } from "@/lib/supabase/client"
 
-// Global cache for user to avoid repeated calls across hooks
-let cachedUser: User | null = null
-let userPromise: Promise<User | null> | null = null
-
-export const useAuth = () => {
-  const [user, setUser] = useState<User | null>(cachedUser)
-  const supabase = createClient()
-  const isInitialized = useRef(false)
+export function useAuth() {
+  const [user, setUser] = useState<User | null>(null)
 
   useEffect(() => {
-    if (isInitialized.current) return
-    isInitialized.current = true
-
-    // If we have a cached user, use it immediately
-    if (cachedUser) {
-      setUser(cachedUser)
-      return
-    }
-
-    // If there's already a pending request, wait for it
-    if (userPromise) {
-      userPromise.then((userData) => {
-        setUser(userData)
+    const { data: { subscription } } = createClient().auth.onAuthStateChange((_event, session) => {
+      setUser((previous) => {
+        const current = session?.user ?? null
+        // Keep data hooks stable across token refreshes for the same account.
+        return previous?.id === current?.id ? previous : current
       })
-      return
-    }
-
-    // Create a new request
-    userPromise = supabase.auth.getUser().then(({ data: { user } }) => {
-      cachedUser = user
-      userPromise = null
-      setUser(user)
-      return user
     })
 
-    // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      cachedUser = session?.user ?? null
-      setUser(cachedUser)
-    })
+    return () => subscription.unsubscribe()
+  }, [])
 
-    return () => {
-      subscription.unsubscribe()
-    }
-  }, [supabase])
-
-  const refreshUser = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
-    cachedUser = user
-    setUser(user)
-    return user
-  }
-
-  return { user, refreshUser }
+  return { user }
 }

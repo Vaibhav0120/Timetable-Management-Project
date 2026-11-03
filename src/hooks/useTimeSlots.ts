@@ -1,23 +1,18 @@
 "use client"
 
-import { useState, useCallback, useEffect, useMemo, useRef } from "react"
+import { useState, useCallback, useEffect, useMemo } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useAuth } from "./useAuth"
 import type { TimeSlot } from "../types"
-import { formatTime12Hour } from "@/lib/utils"
+import { formatTime12Hour, timeToMinutes } from "@/lib/utils"
 
 export const useTimeSlots = () => {
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([])
   const [loading, setLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
-  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null)
   const { user } = useAuth()
   
-  // Lazy initialize Supabase client only once
-  if (!supabaseRef.current) {
-    supabaseRef.current = createClient()
-  }
-  const supabase = supabaseRef.current
+  const [supabase] = useState(createClient)
 
   const fetchTimeSlots = useCallback(async () => {
     if (!user) return
@@ -26,7 +21,7 @@ export const useTimeSlots = () => {
     setError(null)
 
     try {
-      const { data, error } = await supabase.from("timeslots").select("*").eq("user_id", user.id).order("start_time")
+      const { data, error } = await supabase.from("timeslots").select("*").eq("user_id", user.id)
 
       if (error) {
         throw error
@@ -43,7 +38,9 @@ export const useTimeSlots = () => {
 
   useEffect(() => {
     if (user) {
-      fetchTimeSlots()
+      // Start the remote load when the account or selection changes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void fetchTimeSlots()
     }
   }, [user, fetchTimeSlots])
 
@@ -56,6 +53,11 @@ export const useTimeSlots = () => {
         // Format time to ensure consistent format (hh:mm AM/PM)
         const formattedStartTime = formatTime12Hour(start_time)
         const formattedEndTime = formatTime12Hour(end_time)
+        const start = timeToMinutes(formattedStartTime)
+        const end = timeToMinutes(formattedEndTime)
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
+          throw new Error("Enter a start time before the end time")
+        }
 
         const { data, error } = await supabase
           .from("timeslots")
@@ -86,6 +88,11 @@ export const useTimeSlots = () => {
         // Format time to ensure consistent format (hh:mm AM/PM)
         const formattedStartTime = formatTime12Hour(start_time)
         const formattedEndTime = formatTime12Hour(end_time)
+        const start = timeToMinutes(formattedStartTime)
+        const end = timeToMinutes(formattedEndTime)
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
+          throw new Error("Enter a start time before the end time")
+        }
 
         const updateData: { start_time: string; end_time: string; is_lunch?: boolean } = {
           start_time: formattedStartTime,
@@ -144,14 +151,10 @@ export const useTimeSlots = () => {
     [supabase, user],
   )
 
-  // Helper function to ensure consistent 12-hour time format (hh:mm AM/PM)
-  const formatTime12Hour = (time: string) => {
-    // Use the utility function from lib/utils
-    return formatTime12Hour(time)
-  }
+  const sortedSlots = useMemo(() => [...timeSlots].sort((a, b) => timeToMinutes(a.start_time) - timeToMinutes(b.start_time)), [timeSlots])
 
   return {
-    timeSlots,
+    timeSlots: sortedSlots,
     loading,
     error,
     addTimeSlot,

@@ -1,14 +1,7 @@
-import { createBrowserClient } from '@supabase/ssr'
-
-// Memoize the client instance to avoid recreating it on every render
-let browserClient: ReturnType<typeof createBrowserClient> | null = null
+import { createBrowserClient } from "@supabase/ssr"
+import { getSupabaseConfig } from "./config"
 
 export function createClient() {
-  if (!browserClient) {
-    browserClient = createBrowserClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    )
-  }
-  return browserClient
+  const { url, key } = getSupabaseConfig()
+  return createBrowserClient(url, key)
 }

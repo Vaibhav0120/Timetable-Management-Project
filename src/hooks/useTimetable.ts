@@ -1,112 +1,18 @@
 "use client"
 
-import { useState, useCallback, useMemo, useRef } from "react"
+import { useState, useCallback, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useAuth } from "./useAuth"
-import type { Day, TimeSlot, TimeTableEntry } from "../types"
+import type { TimeTableEntry } from "../types"
 
 export const useTimetable = (timetableId: string) => {
   const [timeTable, setTimeTable] = useState<TimeTableEntry[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null)
   const { user } = useAuth()
+  const readId = useRef(0)
   
-  // Lazy initialize Supabase client only once
-  if (!supabaseRef.current) {
-    supabaseRef.current = createClient()
-  }
-  const supabase = supabaseRef.current
-
-  const initializeTimeTable = useCallback(
-    async (classId: string, sectionId: string, days: Day[], timeSlots: TimeSlot[]) => {
-      if (!user) {
-        setError("User not authenticated")
-        setIsLoading(false)
-        return
-      }
-      
-      setIsLoading(true)
-      setError(null)
-
-      // Check if timeSlots is empty
-      if (!timeSlots || timeSlots.length === 0) {
-        setError("Cannot initialize timetable: time slots are not loaded yet")
-        setIsLoading(false)
-        return
-      }
-
-      // Check if days is empty
-      if (!days || days.length === 0) {
-        setError("Cannot initialize timetable: days are not provided")
-        setIsLoading(false)
-        return
-      }
-
-      try {
-        // First, fetch existing entries
-        const { data: existingEntries, error: fetchError } = await supabase
-          .from("timetableentries")
-          .select("*")
-          .eq("user_id", user.id)
-          .eq("timetable_id", timetableId)
-          .eq("class_id", classId)
-          .eq("section_id", sectionId)
-
-        if (fetchError) {
-          throw fetchError
-        }
-
-        // Create map of existing entries for quick lookup
-        const existingEntriesMap = new Map(
-          existingEntries?.map((entry) => [`${entry.day_id}-${entry.time_slot_id}`, entry]),
-        )
-
-        // Create or update entries
-        const entriesToUpsert = days.flatMap((day) =>
-          timeSlots.map((timeSlot) => {
-            const key = `${day.id}-${timeSlot.id}`
-            const existing = existingEntriesMap.get(key)
-            return {
-              user_id: user.id,
-              timetable_id: timetableId,
-              class_id: classId,
-              section_id: sectionId,
-              day_id: day.id,
-              time_slot_id: timeSlot.id,
-              teacher_id: existing?.teacher_id || null,
-              subject_id: existing?.subject_id || null,
-            }
-          }),
-        )
-
-        // Don't upsert if there are no entries to create
-        if (entriesToUpsert.length === 0) {
-          setIsLoading(false)
-          return
-        }
-
-        const { data, error } = await supabase
-          .from("timetableentries")
-          .upsert(entriesToUpsert, {
-            onConflict: "user_id,timetable_id,class_id,section_id,day_id,time_slot_id",
-          })
-          .select()
-
-        if (error) {
-          throw error
-        }
-
-        setTimeTable(data || [])
-      } catch (err: any) {
-        console.error("Error initializing timetable:", err)
-        setError(err.message || "Failed to initialize timetable")
-      } finally {
-        setIsLoading(false)
-      }
-    },
-    [supabase, timetableId, user],
-  )
+  const [supabase] = useState(createClient)
 
   const fetchTimetable = useCallback(
     async (classId: string, sectionId: string) => {
@@ -116,6 +22,7 @@ export const useTimetable = (timetableId: string) => {
         return
       }
       
+      const currentRead = ++readId.current
       setIsLoading(true)
       setError(null)
 
@@ -132,18 +39,18 @@ export const useTimetable = (timetableId: string) => {
           throw error
         }
 
-        setTimeTable(data || [])
+        if (readId.current === currentRead) setTimeTable(data || [])
       } catch (err: any) {
         console.error("Error fetching timetable:", err)
-        setError(err.message || "Failed to fetch timetable")
+        if (readId.current === currentRead) setError(err.message || "Failed to fetch timetable")
       } finally {
-        setIsLoading(false)
+        if (readId.current === currentRead) setIsLoading(false)
       }
     },
     [supabase, timetableId, user],
   )
 
-    const updateTeacherInTimeTable = useCallback(
+  const updateTeacherInTimeTable = useCallback(
     async (
       teacherId: string | null,
       subjectId: string | null,
@@ -151,64 +58,58 @@ export const useTimetable = (timetableId: string) => {
       sectionId: string,
       timeSlotId: string,
       dayId: number,
+      moveFrom?: { classId: string; sectionId: string },
     ) => {
-      if (!user) {
-        setError("User not authenticated")
-        setIsLoading(false)
-        return
-      }
-      
-      setIsLoading(true)
+      if (!user) throw new Error("Sign in to edit the timetable")
+
+      const currentRead = readId.current
       setError(null)
 
       try {
-        const { data, error } = await supabase
-          .from("timetableentries")
-          .upsert(
-            {
-              user_id: user.id,
-              timetable_id: timetableId,
-              class_id: classId,
-              section_id: sectionId,
-              day_id: dayId,
-              time_slot_id: timeSlotId,
-              teacher_id: teacherId,
-              subject_id: subjectId,
-            },
-            { onConflict: "user_id,timetable_id,class_id,section_id,day_id,time_slot_id" },
-          )
-          .select()
-          .single()
-
-        if (error) {
-          throw error
+        const assignment = {
+          user_id: user.id,
+          timetable_id: timetableId,
+          class_id: classId,
+          section_id: sectionId,
+          day_id: dayId,
+          time_slot_id: timeSlotId,
+          teacher_id: teacherId,
+          subject_id: subjectId,
         }
+        const changes = moveFrom
+          ? [assignment, {
+              ...assignment,
+              class_id: moveFrom.classId,
+              section_id: moveFrom.sectionId,
+              teacher_id: null,
+              subject_id: null,
+            }]
+          : [assignment]
 
-        // Update the local state
-        setTimeTable((prevTimeTable) =>
-          prevTimeTable.map((entry) =>
-            entry.class_id === classId &&
-            entry.section_id === sectionId &&
-            entry.day_id === dayId &&
-            entry.time_slot_id === timeSlotId
-              ? data
-              : entry,
-          ),
-        )
+        // A move clears and assigns in one database statement.
+        const { data, error } = await supabase.from("timetableentries").upsert(changes, {
+          onConflict: "user_id,timetable_id,class_id,section_id,day_id,time_slot_id",
+        }).select()
+        if (error) throw error
 
-        // Fetch the latest data to ensure consistency
-        await fetchTimetable(classId, sectionId)
+        if (readId.current === currentRead) {
+          const updated = data.find((entry) => entry.class_id === classId && entry.section_id === sectionId)
+          if (updated) {
+            setTimeTable((previous) => [...previous.filter((entry) => entry.id !== updated.id), updated])
+          }
+        }
       } catch (err: any) {
         console.error("Error updating teacher in timetable:", err)
         setError(err.message || "Failed to update teacher in timetable")
-      } finally {
-        setIsLoading(false)
+        throw err
       }
     },
-    [supabase, fetchTimetable, user],
+    [supabase, timetableId, user],
   )
 
   const clearTimeTable = useCallback(() => {
+    readId.current++
+    setIsLoading(false)
     setTimeTable([])
   }, [])
 
@@ -225,6 +126,8 @@ export const useTimetable = (timetableId: string) => {
          const { data, error } = await supabase
            .from("timetableentries")
            .select("class_id, section_id")
+           .eq("timetable_id", timetableId)
+           .eq("user_id", user.id)
            .eq("teacher_id", teacherId)
            .eq("time_slot_id", timeSlotId)
            .eq("day_id", dayId)
@@ -251,21 +154,20 @@ export const useTimetable = (timetableId: string) => {
        } catch (err: any) {
          console.error("Error checking teacher conflict:", err)
          setError(err.message || "Failed to check teacher conflict")
-         return { has_conflict: false, conflict_class_id: "", conflict_section_id: "" }
+         throw err
        }
      },
-     [supabase, user],
+     [supabase, timetableId, user],
    )
 
   return {
     timeTable,
     isLoading,
     error,
-    initializeTimeTable,
     fetchTimetable,
     updateTeacherInTimeTable,
     clearTimeTable,
-    checkTeacherConflict, // Add this line
+    checkTeacherConflict,
   }
 }
 

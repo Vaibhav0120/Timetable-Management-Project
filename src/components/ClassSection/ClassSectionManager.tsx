@@ -35,13 +35,13 @@ export const ClassSectionManager: React.FC<ClassSectionManagerProps> = ({
     <div className="space-y-4">
       {classes.map((c) => (
         <div key={c.id} className="border p-4 rounded-lg">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             {editingClass && editingClass.id === c.id ? (
               <>
                 <Input
                   value={editingClass.name}
                   onChange={(e) => setEditingClass({ ...editingClass, name: e.target.value })}
-                  className="w-48"
+                  className="w-full min-w-0 sm:w-40"
                 />
                 <div>
                   <Button
@@ -74,7 +74,7 @@ export const ClassSectionManager: React.FC<ClassSectionManagerProps> = ({
           </div>
           <div className="ml-4 space-y-2">
             {c.sections.map((s) => (
-              <div key={s.id} className="flex items-center justify-between">
+              <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
                 {editingSection && editingSection.classId === c.id && editingSection.section.id === s.id ? (
                   <>
                     <Input
@@ -85,7 +85,7 @@ export const ClassSectionManager: React.FC<ClassSectionManagerProps> = ({
                           section: { ...editingSection.section, name: e.target.value },
                         })
                       }
-                      className="w-48"
+                      className="w-full min-w-0 sm:w-40"
                     />
                     <div>
                       <Button
@@ -126,7 +126,7 @@ export const ClassSectionManager: React.FC<ClassSectionManagerProps> = ({
                 placeholder="New section name"
                 value={newSectionNames[c.id] || ""}
                 onChange={(e) => setNewSectionNames((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                className="w-48 mr-2"
+                className="mr-2 min-w-0 flex-1"
               />
               <Button
                 onClick={async () => {
@@ -140,7 +140,7 @@ export const ClassSectionManager: React.FC<ClassSectionManagerProps> = ({
           </div>
         </div>
       ))}
-      <div className="flex items-center gap-4 mt-4">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Input placeholder="New class name" value={newClassName} onChange={(e) => setNewClassName(e.target.value)} />
         <Button
           onClick={async () => {

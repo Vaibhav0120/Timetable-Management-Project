@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import dynamic from "next/dynamic"
@@ -14,7 +14,7 @@ import type { Timetable } from "@/types"
 const TimetableManagement = dynamic(() => import("@/components/TimetableManagement").then(mod => ({ default: mod.TimetableManagement })), {
   loading: () => (
     <div className="flex items-center justify-center h-64">
-      <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      <Loader2 className="w-8 h-8 animate-spin text-primary" />
     </div>
   ),
   ssr: false
@@ -24,15 +24,10 @@ export default function TimetablePage() {
   const router = useRouter()
   const params = useParams()
   const { toast } = useToast()
-  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null)
   const [timetable, setTimetable] = useState<Timetable | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   
-  // Lazy initialize Supabase client only once
-  if (!supabaseRef.current) {
-    supabaseRef.current = createClient()
-  }
-  const supabase = supabaseRef.current
+  const [supabase] = useState(createClient)
 
   // Extract id from params to avoid serialization issues
   const timetableId = typeof params.id === 'string' ? params.id : Array.isArray(params.id) ? params.id[0] : ''
@@ -105,7 +100,7 @@ export default function TimetablePage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="w-12 h-12 text-primary animate-spin" />
           <p className="text-muted-foreground">Loading timetable...</p>
@@ -119,20 +114,20 @@ export default function TimetablePage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
+    <div className="min-h-dvh">
+      <div className="glass-bar sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4 h-16">
+          <div className="flex h-16 items-center gap-2 sm:gap-4">
             <Button
               variant="ghost"
               onClick={() => router.push("/")}
               className="gap-2"
             >
               <ArrowLeft className="w-4 h-4" />
-              Back to Dashboard
+              <span className="sr-only sm:not-sr-only">Back to timetables</span>
             </Button>
-            <div className="h-6 w-px bg-gray-300" />
-            <h1 className="text-xl font-semibold text-foreground flex-1 truncate">{timetable.name}</h1>
+            <div className="h-6 w-px bg-border" />
+            <h1 className="min-w-0 flex-1 truncate text-base sm:text-xl">{timetable.name}</h1>
             <div className="flex items-center gap-2">
               <ThemeToggle />
               <Button

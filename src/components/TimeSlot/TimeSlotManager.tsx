@@ -1,93 +1,80 @@
 "use client"
 
-import type React from "react"
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
+import { Pencil, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { useToast } from "@/components/ui/use-toast"
-import type { TimeSlot } from "../../types"
+import type { TimeSlot } from "@/types"
 
 interface TimeSlotManagerProps {
   timeSlots: TimeSlot[]
-  addTimeSlot: (start_time: string, end_time: string) => Promise<void>
-  updateTimeSlot: (timeSlotId: string, start_time: string, end_time: string, is_lunch?: boolean) => Promise<void>
-  deleteTimeSlot: (timeSlotId: string) => Promise<void>
+  addTimeSlot: (start: string, end: string) => Promise<void>
+  deleteTimeSlot: (id: string) => Promise<void>
   onEditTimeSlot: (timeSlot: TimeSlot) => void
 }
 
-export const TimeSlotManager: React.FC<TimeSlotManagerProps> = ({
-  timeSlots,
-  addTimeSlot,
-  updateTimeSlot,
-  deleteTimeSlot,
-  onEditTimeSlot,
-}) => {
-  const { toast } = useToast()
-  const [newStartTime, setNewStartTime] = useState("")
-  const [newEndTime, setNewEndTime] = useState("")
+export function TimeSlotManager({ timeSlots, addTimeSlot, deleteTimeSlot, onEditTimeSlot }: TimeSlotManagerProps) {
+  const [start, setStart] = useState("")
+  const [end, setEnd] = useState("")
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const handleAddTimeSlot = async () => {
-    // Convert from "HH:mm" to "hh:mm AM/PM" for database
-    const convert24To12 = (time24: string) => {
-      const [hours, minutes] = time24.split(":")
-      const hour = Number.parseInt(hours)
-      const ampm = hour >= 12 ? "PM" : "AM"
-      const hour12 = hour % 12 || 12
-      return `${hour12}:${minutes} ${ampm}`
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setPending(true)
+    setError(null)
+    try {
+      await addTimeSlot(start, end)
+      setStart("")
+      setEnd("")
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not add the time slot.")
+    } finally {
+      setPending(false)
     }
+  }
 
-    await addTimeSlot(convert24To12(newStartTime), convert24To12(newEndTime))
-    setNewStartTime("")
-    setNewEndTime("")
+  async function remove(id: string) {
+    setError(null)
+    try {
+      await deleteTimeSlot(id)
+    } catch {
+      setError("Could not delete the time slot. Try again.")
+    }
   }
 
   return (
-    <div>
-      <div className="mb-4 space-y-4">
-        <div className="flex items-end space-x-2">
-          <div>
-            <label htmlFor="newStartTime" className="block text-sm font-medium">
-              Start Time
-            </label>
-            <Input id="newStartTime" type="time" value={newStartTime} onChange={(e) => setNewStartTime(e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="newEndTime" className="block text-sm font-medium">
-              End Time
-            </label>
-            <Input id="newEndTime" type="time" value={newEndTime} onChange={(e) => setNewEndTime(e.target.value)} />
-          </div>
-          <Button onClick={handleAddTimeSlot}>Add Time Slot</Button>
+    <div className="space-y-4">
+      <form onSubmit={add} className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap">
+        <div className="grid min-w-0 gap-2">
+          <Label htmlFor="newStartTime">Start time</Label>
+          <Input id="newStartTime" type="time" required disabled={pending}
+            className="min-w-0" value={start} onChange={(event) => setStart(event.target.value)} />
         </div>
-      </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Start Time</TableHead>
-            <TableHead>End Time</TableHead>
-            <TableHead>Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {timeSlots.map((timeSlot) => (
-            <TableRow key={timeSlot.id}>
-              <TableCell>{timeSlot.start_time}</TableCell>
-              <TableCell>{timeSlot.end_time}</TableCell>
-              <TableCell>
-                <Button variant="outline" size="sm" onClick={() => onEditTimeSlot(timeSlot)}>
-                  Edit
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => deleteTimeSlot(timeSlot.id)} className="ml-2">
-                  Delete
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+        <div className="grid min-w-0 gap-2">
+          <Label htmlFor="newEndTime">End time</Label>
+          <Input id="newEndTime" type="time" required disabled={pending}
+            className="min-w-0" value={end} onChange={(event) => setEnd(event.target.value)} />
+        </div>
+        <Button type="submit" disabled={pending} className="col-span-2">{pending ? "Adding…" : "Add time slot"}</Button>
+      </form>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <ul className="divide-y rounded-xl border bg-card px-3">
+        {timeSlots.map((slot) => (
+          <li key={slot.id} className="flex min-w-0 items-center justify-between gap-2 py-2">
+            <span className="min-w-0 break-words text-sm">{slot.start_time} – {slot.end_time}</span>
+            <div className="flex shrink-0 gap-1">
+              <Button type="button" variant="ghost" size="icon" aria-label={`Edit ${slot.start_time} time slot`} onClick={() => onEditTimeSlot(slot)}>
+                <Pencil aria-hidden="true" />
+              </Button>
+              <Button type="button" variant="ghost" size="icon" aria-label={`Delete ${slot.start_time} time slot`} onClick={() => void remove(slot.id)}>
+                <Trash2 className="text-destructive" aria-hidden="true" />
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
-

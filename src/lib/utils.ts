@@ -25,6 +25,20 @@ export function formatTime12Hour(time: string): string {
   }
 }
 
+export function timeToMinutes(timeStr: string) {
+  const [time, period] = timeStr.split(" ")
+  let [hours, minutes] = time.split(":").map(Number)
+
+  if (period === "PM" && hours !== 12) {
+    hours += 12
+  }
+  if (period === "AM" && hours === 12) {
+    hours = 0
+  }
+
+  return hours * 60 + minutes
+}
+
 // Utility function to check if two time ranges overlap
 export function timesOverlap(
   start1: string,
@@ -32,25 +46,10 @@ export function timesOverlap(
   start2: string,
   end2: string
 ): boolean {
-  // Convert times to minutes since midnight for easy comparison
-  const toMinutes = (timeStr: string) => {
-    const [time, period] = timeStr.split(" ")
-    let [hours, minutes] = time.split(":").map(Number)
-    
-    if (period === "PM" && hours !== 12) {
-      hours += 12
-    }
-    if (period === "AM" && hours === 12) {
-      hours = 0
-    }
-    
-    return hours * 60 + minutes
-  }
-
-  const start1Min = toMinutes(start1)
-  const end1Min = toMinutes(end1)
-  const start2Min = toMinutes(start2)
-  const end2Min = toMinutes(end2)
+  const start1Min = timeToMinutes(start1)
+  const end1Min = timeToMinutes(end1)
+  const start2Min = timeToMinutes(start2)
+  const end2Min = timeToMinutes(end2)
 
   // Check if ranges overlap
   return Math.max(start1Min, start2Min) < Math.min(end1Min, end2Min)

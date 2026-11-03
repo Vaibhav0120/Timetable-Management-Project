@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300" role="img" aria-labelledby="title desc">
+  <title id="title">Timetable Manager</title>
+  <desc id="desc">A purple and teal glass panel with an illustration of a weekly class schedule.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#171831"/>
+      <stop offset="1" stop-color="#212a46"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#7874e6" stop-opacity=".58"/>
+      <stop offset="1" stop-color="#7874e6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="teal">
+      <stop stop-color="#2ca690" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#2ca690" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="frame"><rect width="960" height="300" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="960" height="300" fill="url(#background)"/>
+    <ellipse cx="126" cy="2" rx="410" ry="240" fill="url(#glow)"/>
+    <ellipse cx="855" cy="264" rx="375" ry="250" fill="url(#teal)"/>
+    <rect x="47" y="53" width="42" height="42" rx="12" fill="#b1adff" fill-opacity=".15" stroke="#a8a6f8" stroke-opacity=".48"/>
+    <g stroke="#d7d5ff" fill="none" stroke-width="1.8" stroke-linecap="round">
+      <rect x="58" y="65" width="20" height="18" rx="3"/>
+      <path d="M62 62v6m12-6v6m-16 3h20"/>
+    </g>
+    <g font-family="system-ui, Segoe UI, sans-serif">
+      <text x="48" y="160" fill="#f5f4ff" font-size="50" font-weight="700" letter-spacing="-1.8">Timetable Manager</text>
+      <text x="50" y="204" fill="#d5d8ec" font-size="20">Plan classes, teachers and weekly schedules.</text>
+      <rect x="594" y="58" width="318" height="184" rx="17" fill="#e9eeff" fill-opacity=".08" stroke="#d7ddff" stroke-opacity=".25"/>
+      <text x="614" y="86" fill="#f5f4ff" font-size="14" font-weight="600">Weekly schedule</text>
+      <g fill="#d5d8ec" font-size="11">
+        <text x="676" y="116">09:00</text><text x="753" y="116">10:00</text><text x="831" y="116">11:00</text>
+        <text x="615" y="147">Mon</text><text x="615" y="185">Tue</text><text x="615" y="222">Wed</text>
+      </g>
+      <path d="M612 124h281m-281 37h281m-281 37h281" stroke="#d7ddff" stroke-opacity=".18"/>
+      <g font-size="10" font-weight="600">
+        <rect x="662" y="130" width="66" height="24" rx="5" fill="#8175df" fill-opacity=".44"/><text x="675" y="146" fill="#f2eeff">Maths</text>
+        <rect x="739" y="168" width="66" height="24" rx="5" fill="#429c9e" fill-opacity=".38"/><text x="751" y="184" fill="#defff8">Physics</text>
+        <rect x="817" y="205" width="66" height="24" rx="5" fill="#8175df" fill-opacity=".44"/><text x="827" y="221" fill="#f2eeff">English</text>
+      </g>
+    </g>
+  </g>
+</svg>
