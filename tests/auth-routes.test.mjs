@@ -30,7 +30,7 @@ test("production auth routes protect schedules and accept public callbacks", { t
     }
   }
 
-  for (const path of ["/login", "/signup", "/forgot-password", "/reset-password"]) {
+  for (const path of ["/login", "/signup", "/forgot-password", "/reset-password", "/privacy"]) {
     const response = await request(path)
     assert.equal(response.status, 200, path)
     await response.body.cancel()

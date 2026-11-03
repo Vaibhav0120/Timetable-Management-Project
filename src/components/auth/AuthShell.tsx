@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import Link from "next/link"
 import { CalendarDays } from "lucide-react"
 import { ThemeToggle } from "@/components/theme/ThemeToggle"
 
@@ -54,6 +55,9 @@ export function AuthShell({ title, description, children }: {
           {children}
         </section>
       </main>
+      <footer className="pb-5 text-center text-xs text-muted-foreground">
+        <Link href="/privacy" className="auth-link">Privacy</Link>
+      </footer>
     </div>
   )
 }
